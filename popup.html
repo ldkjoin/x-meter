@@ -1,0 +1,55 @@
+<!doctype html><html lang="zh-CN"><meta charset="UTF-8">
+<title>X 流速表</title>
+<link rel="stylesheet" href="list.css"><style>
+body{width:354px;padding:18px;margin:0;color:#182f41;font:13px/1.6 -apple-system,BlinkMacSystemFont,sans-serif}
+h1{font-size:19px;margin:0 0 10px} h1 small{font-size:10px;letter-spacing:1px;color:#427394}
+b{color:#0c659c}section{background:#edf6fb;border-radius:12px;padding:12px}
+p{margin:8px 0;color:#496276}details{border-top:1px solid #dce6ef;padding-top:10px;margin-top:13px}
+summary{cursor:pointer;font-weight:600}button,input,select{font:inherit;padding:6px;border:1px solid #d7e3ed;border-radius:7px}
+input{width:100%;box-sizing:border-box;margin-bottom:8px}
+button{cursor:pointer;color:#154665;background:#eef5fb;border:0}#start{background:#006caa;color:white;display:block;width:100%;margin-top:8px}
+#note{color:#995124}footer{display:flex;justify-content:space-between;align-items:center;margin-top:12px}a{color:#096697}
+h1{display:flex;align-items:center;justify-content:space-between;letter-spacing:-.3px}h1 small{border-radius:5px;background:#ecf4fa;padding:2px 7px}
+section{background:#112537;color:#f1f8ff;padding:13px 15px}section b{color:#83d4ff;font-size:14px}
+#recent{color:#b3cadd;font-size:12px}#status{font-weight:600;margin:5px 0 1px}
+dl{display:grid;grid-template-columns:86px 1fr;align-items:center;row-gap:7px;color:#455e70;margin:15px 0;font-size:12px}
+dt{justify-self:start;color:#304f67;background:#eff4f8;border-radius:6px;font-weight:600;padding:1px 7px;font-variant-numeric:tabular-nums}
+dt:first-child{background:#fff1cb;color:#a74800}dd{margin:0}
+button:hover,summary:hover{color:#057dc0}button:focus-visible,summary:focus-visible{outline:2px solid #1984c4}
+@media(prefers-color-scheme:dark){
+body{background:#101a24;color:#e1eaf2}section{background:#1b344a}p,dl{color:#bdcddc}
+dt:first-child{background:#47250c;color:#ffc55c}dt,h1 small,button{background:#23384a;color:#cae9ff}details{border-color:#334658}a,b{color:#83d4ff}#note{color:#ffb780}
+}
+body{color-scheme:light dark}
+.xm-legend{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:10px 0}
+.xm-legend .xm-example{display:grid;grid-template-columns:32px auto;column-gap:7px;align-items:center;padding:6px 8px;background:#8195ad12;border-radius:9px}
+.xm-legend .xm-pic{grid-row:span 2}
+.xm-legend .xm-caption{font-weight:650;font-size:13px}
+.xm-legend .xm-range{font-size:11px;font-variant-numeric:tabular-nums}
+.xm-legend .xm-example svg{width:29px;height:29px}
+.xm-legend.xm-totals .xm-example svg{width:24px;height:24px}
+.xm-legend .xm-example .xm-caption{color:var(--xm-day)}
+@media(prefers-color-scheme:dark){.xm-legend .xm-example .xm-caption{color:var(--xm-night)}}
+</style>
+<h1>X 流速表 <small>X METER　1.5.0</small></h1>
+<section><b id="mode">网页模式</b><div id="status"></div><div id="recent"></div></section>
+<dl>
+<dt>300/h</dt><dd>出色 · 1,000/h 起显示动态火箭</dd>
+<dt>均 &lt;1/h</dt><dd>发布以来平均每小时不足 1 次</dd>
+<dt>+ 12</dt><dd>已新增 12 次，采样间隔还不到 30 秒</dd>
+<dt>未变</dt><dd>两次读数相同，平台统计可能有延迟</dd>
+<dt>待更新</dt><dd>至少 5 分钟没收到新读数</dd>
+</dl>
+<p>点击流速查看两次读数、实际间隔和数据来源。带“均”或“区间”的图标保持静止。</p><details><summary>十二档流速图例 · 次/小时</summary><div class="xm-legend"></div></details>
+<details><summary>十二档浏览量图例 · 累计次数</summary><div class="xm-legend xm-totals"></div></details>
+<p>“待取数”表示还没拿到精确浏览量，可打开帖子详情再返回。“待复测”表示还需要一次读数。</p>
+<details id="settings"><summary>定时刷新 · 可选 X API</summary>
+<p>仅采样当前聚焦的 X 列表中可见的帖子。会向 api.x.com 发送帖子 ID，<strong>可能产生费用</strong>。每次启动重新计算额度。令牌仅在本次浏览器会话保留。</p>
+<input type="password" id="key" autocomplete="off" placeholder="X 开发者 Bearer Token">
+<label>间隔 <select id="interval"><option value="1">1 分钟</option><option value="2">2 分钟</option><option value="5">5 分钟</option></select></label>
+<label>上限 <select id="limit"><option>50</option><option>200</option><option>500</option></select> 帖次</label>
+<button id="start">确认用量并启动</button>
+</details>
+<div id="note"></div>
+<footer><button id="clear">清空本次记录并停止</button><button id="stop" hidden>停止 API</button><a href="https://docs.x.com/x-api/getting-started/pricing" target="_blank" rel="noreferrer">官方计费</a></footer>
+<script src="badges.js"></script><script src="popup.js"></script></html>

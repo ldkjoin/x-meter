@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "X 流速表 · X Meter",
+  "version": "1.5.0",
+  "description": "在 X 帖子旁显示十二档流速和十二档累计浏览量。300/h 起高亮，1,000/h 起显示动态火箭。可选用 X 官方 API 定时采样列表。",
+  "minimum_chrome_version": "112",
+  "permissions": [
+    "storage"
+  ],
+  "optional_host_permissions": [
+    "https://api.x.com/*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "X 流速表"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://x.com/*"
+      ],
+      "js": [
+        "source.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://x.com/*"
+      ],
+      "js": [
+        "meter.js",
+        "badges.js",
+        "list.js"
+      ],
+      "css": [
+        "list.css"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}
