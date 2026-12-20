@@ -183,10 +183,14 @@ function mount(el,i,total,kind){
   el.dataset.xmKey=key;
   el.dataset.xmBand=String(i);
 }
+function setPhase(el,phase='fresh'){
+  if(el.dataset.xmPhase!==phase)el.dataset.xmPhase=phase;
+}
 function showSpeed(el,info,live,dark){
-  const {rate,label,kind}=info;
+  const {rate,label,kind,phase,ago}=info;
   const i=speedBand(rate);
   mount(el,i,false,kind);
+  setPhase(el,phase);
   el.dataset.kind=kind;
   el.classList.toggle('xm-dark',dark);
   el.classList.toggle('xm-paused',!live||i<0);
@@ -194,7 +198,7 @@ function showSpeed(el,info,live,dark){
   el.classList.toggle('xm-hot',i>=8);
   const value=el.children[1];
   const numeric=i>=0&&rate>=1;
-  const shown=numeric?(kind==='avg'?'均 ':kind==='interval'?'区间 ':'')+compact(Math.round(rate))+'/h':label;
+  const shown=numeric?(kind==='avg'?'均 ':kind==='interval'?'区间 ':'')+compact(Math.round(rate))+'/h':info.value??label;
   if(value.textContent!==shown){
     if(shown.endsWith('/h')){
       const unit=span('xm-unit');
@@ -202,9 +206,11 @@ function showSpeed(el,info,live,dark){
       value.replaceChildren(shown.slice(0,-2),unit);
     }else text(value,shown);
   }
-  text(el.lastElementChild,i>=0&&kind==='live'?names[i]:'');
+  const word=el.lastElementChild;
+  word.classList.toggle('xm-when',!!ago);
+  text(word,ago?' · '+ago:i>=0&&kind==='live'?names[i]:'');
 }
-function showTotal(el,n,dark,native=false,live=true){
+function showTotal(el,n,dark,native=false,live=true,info={}){
   const i=reachBand(n);
   if(i<0){
     if(native){
@@ -226,6 +232,7 @@ function showTotal(el,n,dark,native=false,live=true){
     link.dataset.xmReach=String(i);
   }
   mount(el,i,true,'reach');
+  setPhase(el,info.phase);
   el.classList.toggle('xm-paused',!live);
   el.classList.toggle('xm-dark',dark);
   el.classList.toggle('xm-strong',i>=6);
@@ -233,7 +240,7 @@ function showTotal(el,n,dark,native=false,live=true){
   if(native){
     el.children[1].dataset.xmText=compact(n);
     el.lastElementChild.dataset.xmText=word;
-    el.title='累计浏览 '+fmt(n)+' 次 · '+totals[i]+' '+reachRange(i);
+    el.title='累计浏览 '+fmt(n)+' 次 · '+totals[i]+' '+reachRange(i)+(info.ago?' · '+info.ago+'更新':'');
   }else{
     text(el.children[1],compact(n));
     text(el.lastElementChild,word);
@@ -251,7 +258,7 @@ function legend(root,isTotal=false){
     return row;
   }));
 }
-// One local visual preference, independent of session samples and optional API credentials.
+// One local visual preference, independent of session samples.
 function connectMotion(select){
   const storage=globalThis.chrome?.storage;
   if(!storage?.local)return;

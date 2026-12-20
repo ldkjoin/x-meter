@@ -33,7 +33,7 @@
       if (!it || typeof it!=='object' || seen.has(it)) continue;
       seen.add(it);
       const row=read(it);
-      if(row) found.set(...row);
+      if(row && (!found.has(row[0]) || found.get(row[0])<row[1]))found.set(...row);
       for(const v of Object.values(it)) if(v && typeof v==='object') todo.push(v);
     }
     emit([...found], 'web');
@@ -66,6 +66,39 @@
     },{once:true});
     return ret;
   };
+  // Observe only X's own post engagement events when the page opens such
+  // a stream. Never open a stream or subscribe to topics ourselves.
+  function onEngagement(event) {
+    const raw=event.data;
+    if(!publicPath()||typeof raw!=='string'||raw.length>65536||
+       !raw.includes('tweet_engagement')||!/(?:view|impression)/i.test(raw))return;
+    try{
+      const msg=JSON.parse(raw);
+      const topic=typeof msg.topic==='string'&&msg.topic.match(/^\/?tweet_engagement\/(\d{8,22})$/);
+      if(!topic)return;
+      const payload=typeof msg.payload==='string'?JSON.parse(msg.payload):msg.payload;
+      const post=payload?.tweet_engagement??payload;
+      if(!post||typeof post!=='object')return;
+      const row=read({...post,tweetId:post.tweetId??post.tweet_id??post.id_str??post.id??topic[1],
+        view_count:post.view_count??post.impression_count});
+      if(row?.[0]===topic[1])emit([row],'stream');
+    }catch{}
+  }
+  if(typeof window.EventSource==='function') {
+    window.EventSource=new Proxy(window.EventSource,{
+      construct(Target,args,newTarget) {
+        const stream=Reflect.construct(Target,args,newTarget);
+        try{
+          const u=new URL(stream.url);
+          if(['https://x.com','https://api.x.com'].includes(u.origin)&&/^\/(?:i\/api\/)?live_pipeline\/events\/?$/.test(u.pathname)){
+            stream.addEventListener('message',onEngagement);
+            stream.addEventListener('tweet_engagement',onEngagement);
+          }
+        }catch{}
+        return stream;
+      }
+    });
+  }
   // Some timeline cards are restored from X's own React cache.
   // Restrict traversal to the card's post fields, never app stores or user/session objects.
   // Some profile loads arrive as HTML with serialized post cards, before any
@@ -148,7 +181,7 @@
       seen.add(o);
       if(Array.isArray(o)){stack.push(...o.slice(0,30));continue;}
       const row=read(o);
-      if(row?.[0]===id) return row;
+      if(row?.[0]===id&&(!cache.has(id)||row[1]>cache.get(id).n))return row;
       for(const k of ['tweet','post','tweetResult','tweet_results','tweetData','tweetWithVisibilityResults',
         'result','item','content','entry','itemContent','data','legacy','props','status','originalTweet','retweeted_status_result','tweetResults','tweet_result','node','timelineItem','tweetInfo','postData','tweetDetail','tweetProps','statusData','tweetContent','tweetView','tweetViewModel','children']){
         if(o[k] && typeof o[k]==='object') stack.push(o[k]);

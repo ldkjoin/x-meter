@@ -5,10 +5,9 @@ body{width:354px;padding:18px;margin:0;color:#182f41;font:13px/1.6 -apple-system
 h1{font-size:19px;margin:0 0 10px} h1 small{font-size:10px;letter-spacing:1px;color:#427394}
 b{color:#0c659c}section{background:#edf6fb;border-radius:12px;padding:12px}
 p{margin:8px 0;color:#496276}details{border-top:1px solid #dce6ef;padding-top:10px;margin-top:13px}
-summary{cursor:pointer;font-weight:600}button,input,select{font:inherit;padding:6px;border:1px solid #d7e3ed;border-radius:7px}
-input{width:100%;box-sizing:border-box;margin-bottom:8px}
-button{cursor:pointer;color:#154665;background:#eef5fb;border:0}#start{background:#006caa;color:white;display:block;width:100%;margin-top:8px}
-#note{color:#995124}footer{display:flex;justify-content:space-between;align-items:center;margin-top:12px}a{color:#096697}
+summary{cursor:pointer;font-weight:600}button,select{font:inherit;padding:6px;border:1px solid #d7e3ed;border-radius:7px}
+button{cursor:pointer;color:#154665;background:#eef5fb;border:0}
+#note{color:#995124}footer{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
 h1{display:flex;align-items:center;justify-content:space-between;letter-spacing:-.3px}h1 small{border-radius:5px;background:#ecf4fa;padding:2px 7px}
 section{background:#112537;color:#f1f8ff;padding:13px 15px}section b{color:#83d4ff;font-size:14px}
 #recent{color:#b3cadd;font-size:12px}#status{font-weight:600;margin:5px 0 1px}
@@ -38,9 +37,15 @@ body{color-scheme:light dark}
 #demo .xm-speed:hover{outline:0}
 #demo-label{font-size:11px;color:#66839b}
 @media(prefers-color-scheme:dark){#demo-label{color:#a7c1d5}}
+#ages article{display:flex;align-items:center;justify-content:space-between;margin:9px 0;font-size:12px}
+#ages .xm-speed{cursor:default}
+#ages .xm-speed:hover{outline:0}
+#notice{margin:9px 0 12px;font-size:12px}
+footer small{font-size:11px;opacity:.8}
 </style>
-<h1>X 流速表 <small>X METER　1.6.0</small></h1>
-<section><b id="mode">网页模式</b><div id="status"></div><div id="recent"></div></section>
+<h1>X 流速表 <small>X METER　1.7.0</small></h1>
+<section><b id="mode">网页自动同步</b><div id="status"></div><div id="recent"></div></section>
+<p id="notice">收到 X 新读数后，流速和浏览量一起更新。未收到时保留上次结果，旁边的时间表示距上次采样多久。</p>
 <div id="motion-row"><label for="motion">图标动效</label>
 <select id="motion"><option value="auto">跟随系统</option><option value="on">始终播放</option><option value="off">关闭动效</option></select></div>
 <article id="demo"><span class="xm-line xm-speed"></span> <span id="demo-label">起飞档示例</span></article>
@@ -48,19 +53,19 @@ body{color-scheme:light dark}
 <dt>300/h</dt><dd>出色 · 1,000/h 起显示动态火箭</dd>
 <dt>均 &lt;1/h</dt><dd>发布以来平均每小时不足 1 次</dd>
 <dt>+ 12</dt><dd>已新增 12 次，采样间隔还不到 30 秒</dd>
-<dt>未变</dt><dd>两次读数相同，平台统计可能有延迟</dd>
-<dt>待更新</dt><dd>至少 5 分钟没收到新读数</dd>
+<dt>2分钟未变</dt><dd>截至最近采样，浏览量已连续 2 分钟相同</dd>
+<dt>待更新</dt><dd>至少 15 分钟未收到新读数，保留历史值</dd>
 </dl>
-<p>点击流速查看两次读数、实际间隔和数据来源。“均”代表发布均速，“区间”代表间隔较长的读数。</p><details><summary>十二档动效预览 · 次/小时</summary><div class="xm-legend"></div></details>
+<p>点击流速查看两次读数、实际间隔和数据来源。“均”代表发布均速，“区间”代表间隔较长的读数。</p><details id="ages"><summary>多久没更新？查看徽章示例</summary>
+<p>以下示例都来自同一次采样。新读数到达后，时间标记会自动消失。</p>
+<article><span class="xm-line xm-speed"></span><span>1 至 3 分钟 · 动效减弱</span></article>
+<article><span class="xm-line xm-speed"></span><span>3 至 5 分钟 · 图标静止</span></article>
+<article><span class="xm-line xm-speed"></span><span>5 至 15 分钟 · 历史值</span></article>
+<article><span class="xm-line xm-speed"></span><span>15 分钟起 · 待更新</span></article>
+</details>
+<details><summary>十二档动效预览 · 次/小时</summary><div class="xm-legend"></div></details>
 <details><summary>十二档浏览量图例 · 累计次数</summary><div class="xm-legend xm-totals"></div></details>
 <p>“待取数”表示还没拿到精确浏览量，可打开帖子详情再返回。“待复测”表示还需要一次读数。</p>
-<details id="settings"><summary>定时刷新 · 可选 X API</summary>
-<p>仅采样当前聚焦的 X 列表中可见的帖子。会向 api.x.com 发送帖子 ID，<strong>可能产生费用</strong>。每次启动重新计算额度。令牌仅在本次浏览器会话保留。</p>
-<input type="password" id="key" autocomplete="off" placeholder="X 开发者 Bearer Token">
-<label>间隔 <select id="interval"><option value="1">1 分钟</option><option value="2">2 分钟</option><option value="5">5 分钟</option></select></label>
-<label>上限 <select id="limit"><option>50</option><option>200</option><option>500</option></select> 帖次</label>
-<button id="start">确认用量并启动</button>
-</details>
-<div id="note"></div>
-<footer><button id="clear">清空本次记录并停止</button><button id="stop" hidden>停止 API</button><a href="https://docs.x.com/x-api/getting-started/pricing" target="_blank" rel="noreferrer">官方计费</a></footer>
-<script src="badges.js"></script><script src="popup.js"></script></html>
+<div id="note" role="status"></div>
+<footer><small>仅本机记录 · 无需令牌 · 不刷新整页</small><button id="clear">清空本次记录</button></footer>
+<script src="meter.js"></script><script src="badges.js"></script><script src="popup.js"></script></html>

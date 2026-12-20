@@ -1,14 +1,11 @@
 {
   "manifest_version": 3,
   "name": "X 流速表 · X Meter",
-  "version": "1.6.0",
-  "description": "在 X 帖子旁显示十二档流速动效和累计浏览量。流速越高，图标动感越强。支持单独控制动画及可选的 X API 定时采样。",
+  "version": "1.7.0",
+  "description": "跟随 X 网页已有数据更新帖子流速和累计浏览量。没有新读数时保留上次结果并标注时间。无需 API 令牌，不自动刷新页面。",
   "minimum_chrome_version": "112",
   "permissions": [
     "storage"
-  ],
-  "optional_host_permissions": [
-    "https://api.x.com/*"
   ],
   "background": {
     "service_worker": "worker.js"

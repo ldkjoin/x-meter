@@ -13,10 +13,11 @@
   function push(rows,via){
     if(rows.length) send({op:'record',rows,via}).then(schedule);
   }
+  chrome.runtime.onMessage?.addListener(m=>{if(m?.op==='xm:changed')schedule()});
   window.addEventListener('message',e=>{
     if(e.source!==window || e.origin!==location.origin || e.data?.type!=='xm:sample:v1') return;
     const {rows,via}=e.data;
-    if(Array.isArray(rows) && ['web','card'].includes(via))
+    if(Array.isArray(rows) && ['web','card','stream'].includes(via))
       push(rows.slice(0,300).filter(r=>Array.isArray(r)&&/^\d{8,22}$/.test(r[0])&&Number.isSafeInteger(r[1])).map(([i,n,t])=>[String(i),n,t??Date.now()]),via);
   });
   window.dispatchEvent(new Event('xm:ready:v1'));
@@ -48,8 +49,6 @@
   function posts(){
     const out=[],rows=[];
     const path=location.pathname;
-    const eligible=/^\/[a-zA-Z0-9_]+(?:\/(?:with_replies|media|highlights|likes))?\/?$/.test(path)
-      && !/^\/(?:search|explore|notifications|messages|settings|login|compose)(\/|$)/.test(path);
     const skip=/^\/(?:i\/(?:chat|flow|oauth|account)|messages|settings|login|logout)(\/|$)/.test(path);
     for(const a of document.querySelectorAll('article')){
       if(skip){cleanup(a);continue;}
@@ -69,14 +68,19 @@
       const group=controls(a);
       const nativeViews=stat&&stat.pathname.match(post)?.[2]===id?stat:null;
       // React can replace the time link one frame before the action bar.
-      const views=stat&&!nativeViews?undefined:exact(nativeViews?.getAttribute('aria-label'),true)
-        ??exact(group?.getAttribute('aria-label'))??exact(nativeViews?.textContent,true);
+      // X can update the text and its accessible label in separate frames.
+      // A stale exact label must not hide a newer exact number on the same post.
+      const readings=stat&&!nativeViews?[]:[
+        exact(nativeViews?.getAttribute('aria-label'),true),exact(nativeViews?.getAttribute('title'),true),
+        exact(group?.getAttribute('aria-label')),exact(nativeViews?.textContent,true)
+      ].filter(XMeter.validCount);
+      const views=readings.length?Math.max(...readings):undefined;
       if(id&&XMeter.validCount(views)&&views!==domSeen.get(id)){
         domSeen.set(id,views);rows.push([id,views,Date.now()]);
         if(domSeen.size>1500) domSeen.delete(domSeen.keys().next().value);
       }
       const b=a.getBoundingClientRect();
-      out.push({id,key,a,group,time,nativeViews,eligible:eligible&&!!group&&!!id,
+      out.push({id,key,a,group,time,nativeViews,
         live:b.top<innerHeight && b.bottom>0 && b.width>0});
     }
     push(rows,'dom');
@@ -163,27 +167,28 @@
     const target=headerOnly?actions:g, before=headerOnly?badge:after;
     if(views.parentElement!==target||views.nextSibling!==before)target.insertBefore(views,before);
   }
-  function paint(p,v,active,dark){
+  function paint(p,v,dark){
     const {a}=p;
     const badge=findOwn(a,'.xm-speed')||control('xm-speed');
     const views=findOwn(a,'.xm-views')||(!p.nativeViews && p.group && v ? control('xm-views xm-total') : null);
-    const {kind,label,rate,lines}=p.id?XMeter.display(p.id,v,Date.now())
+    const info=p.id?XMeter.display(p.id,v,Date.now())
       :{kind:'empty',label:'待识别',lines:['尚未找到这条帖子的链接，暂不计算流速']};
+    const {kind,rate,lines}=info;
     let tip=lines.join('\n');
     if(v){
       const idx=XMeterArt.reachBand(v.n);
       const tone=XMeterArt.totals[idx],range=XMeterArt.reachRange(idx);
       tip='累计浏览  '+number(v.n)+' 次   ·   '+tone+' '+range+'\n'+tip;
-    }else if(active)tip+='\n已启用列表定时采样';
+    }
     const idx=XMeterArt.speedBand(rate);
     if(idx>=0)tip+='\n'+(kind==='avg'?'均速':'流速')+'档位  '+XMeterArt.names[idx]+' · '+XMeterArt.speedRange(idx)+' 次/小时';
     const visible=p.live&&!document.hidden;
-    XMeterArt.showSpeed(badge,{kind,label,rate},visible,dark);
-    if(views)XMeterArt.showTotal(views,v?.n,!!dark,false,visible);
+    XMeterArt.showSpeed(badge,info,visible,dark);
+    if(views)XMeterArt.showTotal(views,v?.n,!!dark,false,visible,info);
     for(const old of a.querySelectorAll('a[data-xm-reach]')){
       if(own(a,old)&&old!==p.nativeViews)XMeterArt.showTotal(old,null,false,true);
     }
-    if(p.nativeViews)XMeterArt.showTotal(p.nativeViews,v?.n,!!dark,true,visible);
+    if(p.nativeViews)XMeterArt.showTotal(p.nativeViews,v?.n,!!dark,true,visible,info);
     for(const el of [views,badge]){
       if(!el)continue;
       el.classList.toggle('xm-dark',!!dark);
@@ -200,14 +205,13 @@
       if(detailBox&&!detailBox.anchor.isConnected)hideTip();
       if(!cards.length) return;
       const ids=cards.filter(c=>c.id).sort((a,b)=>Number(b.live)-Number(a.live)).map(c=>c.id);
-      const live=cards.filter(c=>c.live&&c.eligible).map(c=>c.id);
-      const result=ids.length?await send({op:'get',ids,live:document.hasFocus()?live:[]}):{items:{}};
+      const result=ids.length?await send({op:'get',ids}):{items:{}};
       if(!result) return;
       const dark=darkPage();
       for(const c of cards){
         if(!c.a.isConnected||c.a.dataset.xmId!==c.key||c.group?.isConnected===false)continue;
         if(c.time&&(!c.time.isConnected||c.time.pathname.match(post)?.[2]!==c.id))continue;
-        try {paint(c,result.items[c.id],result.active&&c.eligible,dark)}
+        try {paint(c,result.items[c.id],dark)}
         catch(e){ console.warn('X Meter display:',e.name); }
       }
       if(cards.some(c=>c.live&&c.id&&!result.items[c.id])) scan();
@@ -223,20 +227,21 @@
     if(m.some(r=>{
       const el=r.target.nodeType===1?r.target:r.target.parentElement;
       if(!el||el.closest('.xm-line,.xm-details'))return false;
-      if(r.type==='attributes')return !!el.closest('article');
+      if(r.type==='attributes')return r.attributeName==='title'?el.matches('a[href*="/analytics"]'):!!el.closest('article');
       if([...r.removedNodes].some(n=>n.nodeType===1&&n.matches('.xm-speed')&&!n.isConnected))return true;
       if(el.closest('a[href*="/analytics"]'))return !r.addedNodes.length||[...r.addedNodes].some(n=>!n.classList?.contains('xm-native'));
       return [...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&!n.matches('.xm-line,.xm-details')&&
         (el.closest('article')||n.matches('article')||n.querySelector('article')));
     })) schedule();
-  }).observe(document,{childList:true,subtree:true,attributes:true,characterData:true,attributeFilter:['href','aria-label']});
+  }).observe(document,{childList:true,subtree:true,attributes:true,characterData:true,attributeFilter:['href','aria-label','title']});
+  function resume(){scan();schedule()}
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden)document.querySelectorAll('article .xm-line').forEach(el=>el.classList.add('xm-paused'));
-    else schedule();
+    else resume();
   });
-  window.addEventListener('pageshow',schedule);
+  window.addEventListener('pageshow',resume);
   for(const delay of [800,2000,4200])setTimeout(schedule,delay);
-  window.addEventListener('focus',schedule);
+  window.addEventListener('focus',resume);
   window.addEventListener('popstate',schedule);
   window.navigation?.addEventListener('navigatesuccess',schedule);
   window.addEventListener('scroll',schedule,{passive:true});
