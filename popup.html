@@ -30,9 +30,20 @@ body{color-scheme:light dark}
 .xm-legend.xm-totals .xm-example svg{width:24px;height:24px}
 .xm-legend .xm-example .xm-caption{color:var(--xm-day)}
 @media(prefers-color-scheme:dark){.xm-legend .xm-example .xm-caption{color:var(--xm-night)}}
+#motion-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}
+#motion-row label{font-weight:600}
+#motion{font-size:12px;padding:4px}
+#demo{font-size:12px;margin:6px 0 0}
+#demo .xm-speed{cursor:default;margin-left:0}
+#demo .xm-speed:hover{outline:0}
+#demo-label{font-size:11px;color:#66839b}
+@media(prefers-color-scheme:dark){#demo-label{color:#a7c1d5}}
 </style>
-<h1>X 流速表 <small>X METER　1.5.0</small></h1>
+<h1>X 流速表 <small>X METER　1.6.0</small></h1>
 <section><b id="mode">网页模式</b><div id="status"></div><div id="recent"></div></section>
+<div id="motion-row"><label for="motion">图标动效</label>
+<select id="motion"><option value="auto">跟随系统</option><option value="on">始终播放</option><option value="off">关闭动效</option></select></div>
+<article id="demo"><span class="xm-line xm-speed"></span> <span id="demo-label">起飞档示例</span></article>
 <dl>
 <dt>300/h</dt><dd>出色 · 1,000/h 起显示动态火箭</dd>
 <dt>均 &lt;1/h</dt><dd>发布以来平均每小时不足 1 次</dd>
@@ -40,7 +51,7 @@ body{color-scheme:light dark}
 <dt>未变</dt><dd>两次读数相同，平台统计可能有延迟</dd>
 <dt>待更新</dt><dd>至少 5 分钟没收到新读数</dd>
 </dl>
-<p>点击流速查看两次读数、实际间隔和数据来源。带“均”或“区间”的图标保持静止。</p><details><summary>十二档流速图例 · 次/小时</summary><div class="xm-legend"></div></details>
+<p>点击流速查看两次读数、实际间隔和数据来源。“均”代表发布均速，“区间”代表间隔较长的读数。</p><details><summary>十二档动效预览 · 次/小时</summary><div class="xm-legend"></div></details>
 <details><summary>十二档浏览量图例 · 累计次数</summary><div class="xm-legend xm-totals"></div></details>
 <p>“待取数”表示还没拿到精确浏览量，可打开帖子详情再返回。“待复测”表示还需要一次读数。</p>
 <details id="settings"><summary>定时刷新 · 可选 X API</summary>

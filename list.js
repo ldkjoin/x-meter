@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  XMeterArt.connectMotion();
   const post=/^\/([a-zA-Z0-9_]+|i\/web)\/status\/(\d{8,22})(?:\/|$)/;
   const send=async m=>{try{return await chrome.runtime.sendMessage(m)}catch{return null}};
   const number=n=>n.toLocaleString('zh-CN');
@@ -176,12 +177,13 @@
     }else if(active)tip+='\n已启用列表定时采样';
     const idx=XMeterArt.speedBand(rate);
     if(idx>=0)tip+='\n'+(kind==='avg'?'均速':'流速')+'档位  '+XMeterArt.names[idx]+' · '+XMeterArt.speedRange(idx)+' 次/小时';
-    XMeterArt.showSpeed(badge,{kind,label,rate},p.live&&!document.hidden,dark);
-    if(views)XMeterArt.showTotal(views,v?.n,!!dark);
+    const visible=p.live&&!document.hidden;
+    XMeterArt.showSpeed(badge,{kind,label,rate},visible,dark);
+    if(views)XMeterArt.showTotal(views,v?.n,!!dark,false,visible);
     for(const old of a.querySelectorAll('a[data-xm-reach]')){
       if(own(a,old)&&old!==p.nativeViews)XMeterArt.showTotal(old,null,false,true);
     }
-    if(p.nativeViews)XMeterArt.showTotal(p.nativeViews,v?.n,!!dark,true);
+    if(p.nativeViews)XMeterArt.showTotal(p.nativeViews,v?.n,!!dark,true,visible);
     for(const el of [views,badge]){
       if(!el)continue;
       el.classList.toggle('xm-dark',!!dark);
@@ -229,7 +231,7 @@
     })) schedule();
   }).observe(document,{childList:true,subtree:true,attributes:true,characterData:true,attributeFilter:['href','aria-label']});
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden)document.querySelectorAll('.xm-speed').forEach(el=>el.classList.add('xm-paused'));
+    if(document.hidden)document.querySelectorAll('article .xm-line').forEach(el=>el.classList.add('xm-paused'));
     else schedule();
   });
   window.addEventListener('pageshow',schedule);

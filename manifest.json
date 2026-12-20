@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "X 流速表 · X Meter",
-  "version": "1.5.0",
-  "description": "在 X 帖子旁显示十二档流速和十二档累计浏览量。300/h 起高亮，1,000/h 起显示动态火箭。可选用 X 官方 API 定时采样列表。",
+  "version": "1.6.0",
+  "description": "在 X 帖子旁显示十二档流速动效和累计浏览量。流速越高，图标动感越强。支持单独控制动画及可选的 X API 定时采样。",
   "minimum_chrome_version": "112",
   "permissions": [
     "storage"

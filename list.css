@@ -64,25 +64,139 @@ article a[data-xm-reach]:has(> .xm-native)>:not(.xm-native){position:absolute!im
   color:#f2f6fa;background:#112130;border:1px solid #a0b9d133;box-shadow:0 10px 32px #06152238;white-space:pre-line;padding:12px 16px;
   font:13px/1.85 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
 .xm-details::first-line{font-weight:650;color:#aadaff;line-height:2.2}
-/* Animation runs inside the rotated local coordinate system of each vehicle. */
-.xm-line{--xm-cycle:2.6s;--xm-pulse:.43s}
-.xm-line[data-xm-band="9"]{--xm-cycle:2.05s;--xm-pulse:.36s}
-.xm-line[data-xm-band="10"]{--xm-cycle:1.8s;--xm-pulse:.32s}
-.xm-line[data-xm-band="11"]{--xm-cycle:1.6s;--xm-pulse:.27s}
-.xm-line .xm-flight{transform-origin:16px 17px;animation:xm-flight var(--xm-cycle) ease-in-out infinite}
-.xm-line .xm-jet{transform-origin:16px 22px;animation:xm-plume var(--xm-pulse) ease-in-out infinite alternate}
-.xm-line .xm-core{transform-origin:16px 23px;animation:xm-core .23s ease-in-out -.14s infinite alternate}
-.xm-line .xm-side{transform-origin:16px 24px;animation:xm-core .32s ease-in-out -.08s infinite alternate}
-.xm-line .xm-trails{animation:xm-trails var(--xm-cycle) linear infinite}
+/* Each symbol has an independent mechanism. Coordinates inside the SVG use a 32-unit viewBox. */
+.xm-line .xm-logo{overflow:visible;isolation:isolate}
+.xm-line .xm-logo .xm-spark{animation:xm-sparkle 2.9s ease-in-out infinite}
+.xm-line .xm-logo .xm-spark:nth-of-type(even){animation-delay:-.93s}
+.xm-line .xm-logo .xm-spark:last-child{animation-delay:-1.6s}
+@keyframes xm-sparkle{0%,100%{opacity:.25}45%{opacity:1}70%{opacity:.67}}
+
+/* Ice: a sixfold rotation, then a crystal ship floating on a cold jet. */
+.xm-line .xm-frost{transform-origin:16px 16px;animation:xm-snow 6.8s ease-in-out infinite}
+.xm-line .xm-ice-ship{transform-origin:16px 21px;animation:xm-hover 3.8s ease-in-out infinite}
+.xm-line .xm-facet{animation:xm-facet 3.8s ease-in-out infinite;opacity:0}
+@keyframes xm-snow{
+  0%,100%{transform:rotate(-12deg) scale(.92)}
+  48%{transform:rotate(17deg) scale(1.01)}
+  75%{transform:rotate(4deg) scale(.97)}
+}
+@keyframes xm-hover{
+  0%,100%{transform:translateY(1.2px) rotate(-4deg)}
+  45%{transform:translateY(-1.65px) rotate(4deg)}
+  72%{transform:translateY(-.3px) rotate(.3deg)}
+}
+@keyframes xm-facet{0%,20%,59%,100%{opacity:0}20%{transform:translateX(-3px)}38%{opacity:.78}59%{transform:translateX(7px)}}
+
+/* Drop and ripple meet at the bottom. Plane and contrail have opposite vectors. */
+.xm-line .xm-drop{transform-origin:16px 28px;animation:xm-drip 2.85s ease-in-out infinite}
+.xm-line .xm-ripple{transform-origin:16px 29px;opacity:0;animation:xm-ripple 2.85s ease-out infinite}
+@keyframes xm-drip{
+  0%,100%{transform:translateY(-2px) scale(.91,.93)}
+  32%{transform:translateY(-1px) scale(.92,1)}
+  47%{transform:translateY(1px) scale(1.09,.78)}
+  59%{transform:translateY(-1.8px) scale(.94,.98)}
+  70%{transform:translateY(-1px) scale(1,.9)}
+}
+@keyframes xm-ripple{0%,42%{opacity:0;transform:scale(.24)}49%{opacity:.9}80%,100%{opacity:0;transform:scale(1.22)}}
+.xm-line .xm-plane{transform-origin:16px 15px;animation:xm-bank 2.24s ease-in-out infinite}
+.xm-line .xm-slip{animation:xm-breeze 2.24s ease-out infinite}
+@keyframes xm-bank{
+  0%,100%{transform:translate(-2px,1.6px) rotate(6deg)}
+  24%{transform:translate(-.8px,1px) rotate(-6deg)}
+  52%{transform:translate(2.7px,-2.5px) rotate(-10deg)}
+  72%{transform:translate(1px,-.6px) rotate(4deg)}
+}
+@keyframes xm-breeze{0%,20%{transform:translate(4px,-2px);opacity:0}42%{opacity:.95}74%,100%{transform:translate(-3px,3px);opacity:0}}
+
+/* A spring-like bolt and medal, never flashing the numeric area. */
+.xm-line .xm-bolt,.xm-line .xm-echo{transform-origin:16px 16px}
+.xm-line .xm-bolt{animation:xm-charge 1.94s ease-in-out infinite}
+.xm-line .xm-echo{animation:xm-echo 1.94s ease-out infinite;opacity:0}
+@keyframes xm-charge{
+  0%,100%{transform:translate(-.6px,1px) scale(.95)}
+  31%{transform:translate(2px,-2.4px) scale(.86) rotate(7deg)}
+  43%{transform:translate(-1.7px,1.85px) scale(1.07) rotate(-6deg)}
+  54%{transform:translate(.5px,-.8px) rotate(3deg)}
+  65%{transform:translate(-.5px,1px)}
+}
+@keyframes xm-echo{0%,30%{opacity:0;transform:scale(.7)}44%{opacity:.45}72%,100%{opacity:0;transform:scale(1.3)}}
+.xm-line .xm-medal,.xm-line .xm-gold-star{transform-origin:16px 16px}
+.xm-line .xm-medal{animation:xm-award 1.86s ease-in-out infinite}
+.xm-line .xm-gold-star{animation:xm-gold 1.86s ease-in-out infinite}
+.xm-line .xm-glint{opacity:0;animation:xm-sweep 1.86s ease-in-out infinite}
+@keyframes xm-award{
+  0%,100%{transform:translateY(.85px) scale(.94) rotate(-5deg)}
+  33%{transform:translateY(-1.3px) scale(1.04) rotate(5deg)}
+  58%{transform:translateY(.7px) scale(.95) rotate(-2deg)}
+}
+@keyframes xm-gold{0%,100%{transform:scale(.84)}35%{transform:scale(1.12)}63%{transform:scale(.96)}}
+@keyframes xm-sweep{0%,17%{transform:translate(-1px,4px);opacity:0}35%{opacity:1}61%,100%{transform:translate(18px,-8px);opacity:0}}
+
+/* Fireball travels diagonally, its plasma plume extends behind the bright core. */
+.xm-line .xm-meteor{transform-origin:12px 20px;animation:xm-comet 1.47s cubic-bezier(.4,0,.24,1) infinite}
+.xm-line .xm-wake{transform-origin:12px 20px;animation:xm-wake .46s ease-in-out infinite alternate}
+.xm-line .xm-firecore{transform-origin:12px 20px;animation:xm-heat .62s ease-in-out infinite alternate}
+.xm-line .xm-cinders{animation:xm-cinders .86s ease-out infinite;opacity:0}
+@keyframes xm-comet{
+  0%,100%{transform:translate(2.3px,-2.2px) rotate(5deg)}
+  18%{transform:translate(2.6px,-2.6px) rotate(-3deg)}
+  47%{transform:translate(-2.35px,2.15px) rotate(-8deg)}
+  73%{transform:translate(-.4px,.4px) rotate(1deg)}
+}
+@keyframes xm-wake{from{transform:scale(.65,.75)}to{transform:scale(1.04,1.03)}}
+@keyframes xm-heat{from{transform:scale(.72)}to{transform:scale(1.13)}}
+@keyframes xm-cinders{0%{transform:translate(-3px,3px);opacity:0}32%{opacity:.96}100%{transform:translate(6px,-6px);opacity:0}}
+.xm-line .xm-blaze,.xm-line .xm-tongue{transform-origin:16px 30px}
+.xm-line .xm-blaze{animation:xm-blaze 1.22s ease-in-out infinite}
+.xm-line .xm-tongue{animation:xm-tongue .42s ease-in-out infinite alternate}
+.xm-line .xm-ember{animation:xm-ember .94s ease-out infinite;opacity:0}
+@keyframes xm-blaze{
+  0%,100%{transform:scale(1,.84) skewX(7deg)}
+  27%{transform:scale(.92,1.04) skewX(-6deg)}
+  50%{transform:scale(1.08,.8) skewX(3deg)}
+  76%{transform:scale(.97,.98) skewX(-3deg)}
+}
+@keyframes xm-tongue{from{transform:scale(.98,.75) skewX(-7deg)}to{transform:scale(.85,1.18) skewX(8deg)}}
+@keyframes xm-ember{0%{opacity:0;transform:translate(-1px,4px)}30%{opacity:.95}100%{opacity:0;transform:translate(3px,-10px)}}
+
+/* Rocket impulse is relative to the local nozzle axis. Separate speed lines
+   make the first rocket readable even at 21px. The numbers never move. */
+.xm-line[data-xm-band="8"]{--xm-cycle:1.38s;--xm-thrust:.29s;--xm-run:-4.2px;--xm-rest:2.9px}
+.xm-line[data-xm-band="9"]{--xm-cycle:1.16s;--xm-thrust:.25s;--xm-run:-4.6px;--xm-rest:3px}
+.xm-line[data-xm-band="10"]{--xm-cycle:1.02s;--xm-thrust:.22s;--xm-run:-4.9px;--xm-rest:3.15px}
+.xm-line[data-xm-band="11"]{--xm-cycle:.91s;--xm-thrust:.19s;--xm-run:-5.1px;--xm-rest:3.25px}
+article .xm-speed.xm-hot{height:30px;gap:6px;padding-left:5px}
+article .xm-speed.xm-hot svg{height:30px;width:30px;filter:drop-shadow(0 1px 1.3px #51113766)}
+article .xm-speed.xm-hot.xm-small{height:26px;gap:4px}
+article .xm-speed.xm-hot.xm-small svg{height:25px;width:25px}
+article .xm-speed.xm-good svg{height:26px;width:26px}
+.xm-line .xm-flight{transform-origin:16px 17px;animation:xm-launch var(--xm-cycle) cubic-bezier(.43,.03,.22,1) infinite}
+.xm-line .xm-jet{transform-origin:16px 22px;animation:xm-jet var(--xm-thrust) ease-in-out infinite alternate}
+.xm-line .xm-core{transform-origin:16px 23px;animation:xm-core .21s ease-in-out -.14s infinite alternate}
+.xm-line .xm-side{transform-origin:16px 22px;animation:xm-core .29s ease-in-out -.11s infinite alternate}
+.xm-line .xm-trails,.xm-line .xm-trail-alt{opacity:0;animation:xm-stream var(--xm-cycle) linear infinite}
+.xm-line .xm-trail-alt{animation-delay:-.44s}
 .xm-line .xm-orbit{animation:xm-orbit var(--xm-cycle) linear infinite}
-.xm-line:is(.xm-hot,.xm-rocket) .xm-spark{animation:xm-star 1.85s ease-in-out infinite}
-.xm-line .xm-spark:nth-of-type(even){animation-delay:-.8s}
-.xm-line .xm-spark:last-child{animation-delay:-1.3s}
-@keyframes xm-flight{0%,100%{transform:translateY(.6px) rotate(-1deg)}40%{transform:translateY(-1.2px) rotate(.9deg)}70%{transform:translateY(-.35px) rotate(-.3deg)}}
-@keyframes xm-plume{0%{transform:scale(1,.77)}35%{transform:scale(.97,.95)}66%{transform:scale(1,.86)}100%{transform:scale(.87,1.08)}}
-@keyframes xm-core{from{transform:scaleY(.68)}to{transform:scaleY(1.07)}}
-@keyframes xm-trails{0%,51%,100%{opacity:0;transform:translateY(-4px)}60%{opacity:.86}80%{opacity:0;transform:translateY(8px)}}
-@keyframes xm-star{0%,100%{opacity:.33}42%{opacity:1}66%{opacity:.51}}
-@keyframes xm-orbit{to{stroke-dashoffset:-76}}
+.xm-line .xm-corona{transform-origin:16px 16px;animation:xm-corona 1.82s linear infinite}
+.xm-line .xm-flight~.xm-spark,.xm-line:is(.xm-hot,.xm-rocket) .xm-spark{animation-duration:1.43s}
+@keyframes xm-launch{
+  0%,100%{transform:translateY(1.5px) rotate(-3deg)}
+  15%{transform:translateY(var(--xm-rest)) rotate(-4deg)}
+  42%{transform:translateY(var(--xm-run)) rotate(4deg)}
+  59%{transform:translateY(-2.6px) rotate(1deg)}
+  73%{transform:translateY(-3.2px) rotate(.25deg)}
+}
+@keyframes xm-jet{0%{transform:scale(1.1,.49)}42%{transform:scale(.9,1.04)}70%{transform:scale(1,.74)}100%{transform:scale(.88,1.2)}}
+@keyframes xm-core{from{transform:scaleY(.6)}to{transform:scaleY(1.25)}}
+@keyframes xm-stream{0%,15%{opacity:0;transform:translateY(-6px)}30%{opacity:.98}50%{opacity:.83}76%,100%{opacity:0;transform:translateY(12px)}}
+@keyframes xm-orbit{to{stroke-dashoffset:-81.5}}
+@keyframes xm-corona{to{transform:rotate(90deg)}}
+/* A passing glint only changes bar brightness, never height or numeric values. */
+.xm-line .xm-bars .xm-halo{opacity:0;animation:xm-bars 5.6s ease-in-out infinite}
+.xm-line .xm-strong-bars .xm-halo{animation-duration:3.8s}
+@keyframes xm-bars{0%,55%{opacity:0;transform:translateX(-8px)}66%{opacity:.8}95%,100%{opacity:0;transform:translateX(32px)}}
 .xm-line.xm-paused *{animation-play-state:paused!important}
-@media(prefers-reduced-motion:reduce){.xm-line *{animation:none!important}}
+:root[data-xm-motion="off"] .xm-line *{animation:none!important}
+@media(prefers-reduced-motion:reduce){
+  :root:not([data-xm-motion="on"]) .xm-line *{animation:none!important}
+}
