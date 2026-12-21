@@ -21,17 +21,79 @@
       push(rows.slice(0,300).filter(r=>Array.isArray(r)&&/^\d{8,22}$/.test(r[0])&&Number.isSafeInteger(r[1])).map(([i,n,t])=>[String(i),n,t??Date.now()]),via);
   });
   window.dispatchEvent(new Event('xm:ready:v1'));
+  // Parse a single X counter. A normal space can separate two values, so only
+  // accept comma/typographic thousands separators inside a number.
   function exact(label,stat=false){
-    if(!label) return;
-    const text=label.trim().replace(/[\u00a0\u202f]/g,' ').replace(/(\d) (?=\d{3}(?:\D|$))/g,'$1,');
-    const m=text.match(/(?:^|[\s、，,·])(\d[\d,]*)\s*(?:次\s*(?:观看|查看|瀏覽|浏览|展示|觀看|檢視|表示)|views?\b|impressions?\b|件の表示|查看|浏览量)/i)
-      || (stat && text.match(/^(\d[\d,]*)(?:\s*(?:次|次查看|查看|觀看|观看|浏览|瀏覽|Views?))?$/i));
-    if(m && /^\d+(?:,\d{3})*$/.test(m[1])){
-      const n=Number(m[1].replaceAll(',',''));
-      if(XMeter.validCount(n)) return n;
-    }
+    if(!label||label.length>1024)return;
+    const text=label.trim().replace(/[\u200e\u200f\u2066-\u2069]/g,'')
+      .replace(/(\d)[\u00a0\u202f\u2009](?=\d{3}(?:\D|$))/g,'$1,');
+    if(/\d\s+\d/.test(text))return;
+    const matches=[...text.matchAll(/(?:^|[\s、，·]|(?<!\d),)(\d[\d,]*)\s*(?:次\s*(?:观看|查看|瀏覽|浏览|展示|觀看|檢視|表示)|views?\b|impressions?\b|件の表示|查看|浏览量)/gi)];
+    if(matches.length>1)return;
+    const raw=matches[0]?.[1]??(stat?text.match(/^(\d[\d,]*)(?:\s*(?:次|觀看|观看|浏览|瀏覽))?$/)?.[1]:null);
+    if(!raw||!(/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(raw)))return;
+    const n=Number(raw.replaceAll(',',''));
+    if(XMeter.validCount(n))return n;
   }
-  const own=(a,e)=>e.closest('article')===a&&!a.contains(e.closest('div[role=link]'));
+  function counter(link){
+    if(!link)return {};
+    // textContent flattens animated old/new spans into a fictitious integer.
+    // Never concatenate two digit-bearing text nodes, even if they are equal.
+    const walker=document.createTreeWalker(link,NodeFilter.SHOW_TEXT);
+    let node,raw='',numeric=0;
+    while((node=walker.nextNode())){
+      const parent=node.parentElement;
+      if(parent.closest('.xm-line,.xm-details,svg,script,style,noscript,[hidden],[aria-hidden="true"]'))continue;
+      let hidden=false;
+      for(let el=parent;el&&el!==link;el=el.parentElement){
+        if(el.style.display==='none'||el.style.visibility==='hidden'||el.style.opacity==='0'){hidden=true;break;}
+      }
+      if(hidden)continue;
+      if(/\d/.test(node.data)&&++numeric>1)return {uncertain:true};
+      raw+=node.data;
+      if(raw.length>1024)return {uncertain:true};
+    }
+    if(!numeric)return {};
+    if(/\d[ \t\n\r]+\d/.test(raw))return {uncertain:true};
+    return {n:exact(raw,true)};
+  }
+  // If a virtualized row gets a new permalink before its controls change,
+  // do not attach the previous post's unchanged controls to the new ID.
+  const bound=new WeakMap();
+  function matchesPost(node,id,signature){
+    if(!node)return true;
+    const old=bound.get(node);
+    if(old&&old.id!==id&&old.signature===signature)return false;
+    bound.set(node,{id,signature});
+    return true;
+  }
+  function readCount(id,link,group){
+    const body=counter(link);
+    const aria=exact(link?.getAttribute('aria-label'),true);
+    const title=exact(link?.getAttribute('title'),true);
+    const bar=exact(group?.getAttribute('aria-label'));
+    if(!matchesPost(link,id,[aria,title,body.n].join('/')))return {uncertain:true};
+    const groupCount=matchesPost(group,id,bar)?bar:undefined;
+    const labels=[aria,title,groupCount].filter(XMeter.validCount);
+    const unique=[...new Set(labels)];
+    const text=body.n, previous=domSeen.get(id);
+    if(!unique.length)return {...body,via:'dom'};
+    // A label belongs to a single post. Require agreement or a clear majority
+    // if labels differ. A stable counter may update ahead of an old label.
+    const label=unique.length===1?unique[0]:unique.find(v=>v===text||labels.filter(n=>n===v).length>1);
+    if(label===undefined)return {uncertain:true};
+    if(text===undefined||label===text)return {n:label,via:'label'};
+    if(XMeter.separated(label,text)||XMeter.separated(text,label)){
+      if(aria===label && (title===label||groupCount===label))return {n:label,via:'label'};
+      if(label===previous||text===previous)return {uncertain:true};
+      // A single flat numeric text node can also contain a transition.
+      if(aria===label && XMeter.separated(label,text))return {n:label,via:'label'};
+      return {uncertain:true};
+    }
+    if((previous===label||previous===text)&&text>label)return {n:text,via:'dom'};
+    return {n:label,via:'label'};
+  }
+  const own=(a,e)=>e.closest('article')===a&&!a.contains(e.closest('div[role=link],[data-testid="quoteTweet"],[data-testid="tweetText"]'));
   const findOwn=(a,selector)=>[...a.querySelectorAll(selector)].find(e=>own(a,e));
   function controls(a){
     const inside=e=>own(a,e);
@@ -47,7 +109,7 @@
     return [...a.querySelectorAll('[role=group]')].find(g=>inside(g)&&g.querySelector('button,[role=checkbox]'));
   }
   function posts(){
-    const out=[],rows=[];
+    const out=[],candidates=new Map();
     const path=location.pathname;
     const skip=/^\/(?:i\/(?:chat|flow|oauth|account)|messages|settings|login|logout)(\/|$)/.test(path);
     for(const a of document.querySelectorAll('article')){
@@ -55,10 +117,12 @@
       const links=[...a.querySelectorAll('a[href*="/status/"]')].filter(l=>
         own(a,l)&&l.origin===location.origin&&post.test(l.pathname));
       const time=links.find(l=>l.querySelector('time'));
-      const stat=links.find(l=>/\/analytics\/?$/.test(l.pathname));
-      const link=time||stat||links.find(l=>/\/status\/\d+\/?$/.test(l.pathname))||links[0];
+      const stats=links.filter(l=>/\/analytics\/?$/.test(l.pathname));
+      const stat=stats[0];
+      const direct=links.filter(l=>/\/status\/\d+\/?$/.test(l.pathname));
+      const link=time||stat||(direct.length===1?direct[0]:null);
       const id=link?.pathname.match(post)?.[2];
-      if(!id&&(!a.matches('[data-testid="tweet"]')||!findOwn(a,'time,[data-testid="tweetText"]'))) {
+      if(!id&&(!a.matches('[data-testid="tweet"]')||!a.querySelector('time,[data-testid="tweetText"]'))) {
         cleanup(a);continue;
       }
       const key=id||'pending';
@@ -66,24 +130,26 @@
         cleanup(a); a.dataset.xmId=key;
       }
       const group=controls(a);
-      const nativeViews=stat&&stat.pathname.match(post)?.[2]===id?stat:null;
-      // React can replace the time link one frame before the action bar.
-      // X can update the text and its accessible label in separate frames.
-      // A stale exact label must not hide a newer exact number on the same post.
-      const readings=stat&&!nativeViews?[]:[
-        exact(nativeViews?.getAttribute('aria-label'),true),exact(nativeViews?.getAttribute('title'),true),
-        exact(group?.getAttribute('aria-label')),exact(nativeViews?.textContent,true)
-      ].filter(XMeter.validCount);
-      const views=readings.length?Math.max(...readings):undefined;
-      if(id&&XMeter.validCount(views)&&views!==domSeen.get(id)){
-        domSeen.set(id,views);rows.push([id,views,Date.now()]);
-        if(domSeen.size>1500) domSeen.delete(domSeen.keys().next().value);
+      const nativeViews=stats.length===1&&stat.pathname.match(post)?.[2]===id?stat:null;
+      const sample=(!id||(stat&&!nativeViews))?{}:readCount(id,nativeViews,group);
+      if(XMeter.validCount(sample.n)){
+        const earlier=candidates.get(id);
+        if(!earlier)candidates.set(id,sample);
+        else if(earlier.n!==sample.n)candidates.set(id,{uncertain:true});
       }
       const b=a.getBoundingClientRect();
-      out.push({id,key,a,group,time,nativeViews,
+      out.push({id,key,a,group,time,nativeViews,link,observed:sample.n,uncertain:sample.uncertain,
         live:b.top<innerHeight && b.bottom>0 && b.width>0});
     }
-    push(rows,'dom');
+    const batches={dom:[],label:[]};
+    for(const [id,reading] of candidates){
+      if(reading.uncertain||reading.n===domSeen.get(id))continue;
+      domSeen.set(id,reading.n);
+      batches[reading.via].push([id,reading.n,Date.now()]);
+      if(domSeen.size>1500)domSeen.delete(domSeen.keys().next().value);
+    }
+    for(const card of out)if(candidates.get(card.id)?.uncertain)card.uncertain=true;
+    for(const [via,rows] of Object.entries(batches))push(rows,via);
     return out;
   }
   function darkPage(){
@@ -161,7 +227,7 @@
     const width=g.getBoundingClientRect().width;
     const free=width-cells.reduce((sum,e)=>sum+(getComputedStyle(e).flexGrow==='0'?e.getBoundingClientRect().width:Math.min(e.getBoundingClientRect().width,Math.max(56,e.querySelector('button')?.scrollWidth||0))),0);
     const headerOnly=free<76||!after;
-    badge.classList.toggle('xm-small',width<395||headerOnly);
+    badge.classList.toggle('xm-small',cardWidth<455||width<395||headerOnly);
     views.classList.toggle('xm-small',free<123||width<440||headerOnly);
     views.classList.toggle('xm-top',headerOnly);
     const target=headerOnly?actions:g, before=headerOnly?badge:after;
@@ -173,6 +239,10 @@
     const views=findOwn(a,'.xm-views')||(!p.nativeViews && p.group && v ? control('xm-views xm-total') : null);
     const info=p.id?XMeter.display(p.id,v,Date.now())
       :{kind:'empty',label:'待识别',lines:['尚未找到这条帖子的链接，暂不计算流速']};
+    if(p.uncertain||(v&&XMeter.validCount(p.observed)&&XMeter.separated(v.n,p.observed))){
+      if(!v){info.label='待核实';info.lines=['页面上的浏览量还未稳定，暂不计算流速'];}
+      else info.lines.push('页面上的浏览量还未稳定，已保留上次有效读数');
+    }
     const {kind,rate,lines}=info;
     let tip=lines.join('\n');
     if(v){
@@ -181,7 +251,7 @@
       tip='累计浏览  '+number(v.n)+' 次   ·   '+tone+' '+range+'\n'+tip;
     }
     const idx=XMeterArt.speedBand(rate);
-    if(idx>=0)tip+='\n'+(kind==='avg'?'均速':'流速')+'档位  '+XMeterArt.names[idx]+' · '+XMeterArt.speedRange(idx)+' 次/小时';
+    if(idx>=0)tip+='\n'+(kind==='avg'?'发布均速':kind==='estimate'?'预估流速':'近 60 分钟流速')+'档位  '+XMeterArt.names[idx]+' · '+XMeterArt.speedRange(idx)+' 次/小时';
     const visible=p.live&&!document.hidden;
     XMeterArt.showSpeed(badge,info,visible,dark);
     if(views)XMeterArt.showTotal(views,v?.n,!!dark,false,visible,info);
@@ -210,7 +280,8 @@
       const dark=darkPage();
       for(const c of cards){
         if(!c.a.isConnected||c.a.dataset.xmId!==c.key||c.group?.isConnected===false)continue;
-        if(c.time&&(!c.time.isConnected||c.time.pathname.match(post)?.[2]!==c.id))continue;
+        if(c.link&&(!c.link.isConnected||c.link.pathname.match(post)?.[2]!==c.id))continue;
+        if(c.nativeViews&&(!c.nativeViews.isConnected||c.nativeViews.pathname.match(post)?.[2]!==c.id))continue;
         try {paint(c,result.items[c.id],dark)}
         catch(e){ console.warn('X Meter display:',e.name); }
       }
@@ -233,7 +304,7 @@
       return [...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&!n.matches('.xm-line,.xm-details')&&
         (el.closest('article')||n.matches('article')||n.querySelector('article')));
     })) schedule();
-  }).observe(document,{childList:true,subtree:true,attributes:true,characterData:true,attributeFilter:['href','aria-label','title']});
+  }).observe(document,{childList:true,subtree:true,attributes:true,characterData:true,attributeFilter:['href','aria-label','title','aria-hidden','hidden']});
   function resume(){scan();schedule()}
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden)document.querySelectorAll('article .xm-line').forEach(el=>el.classList.add('xm-paused'));

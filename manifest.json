@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "X 流速表 · X Meter",
-  "version": "1.7.0",
-  "description": "跟随 X 网页已有数据更新帖子流速和累计浏览量。没有新读数时保留上次结果并标注时间。无需 API 令牌，不自动刷新页面。",
+  "version": "1.8.1",
+  "description": "在 X 帖子上显示近 60 分钟新增浏览量、5 分钟趋势和累计浏览量。缺少新读数时保留上次流速与更新时间。无需令牌，不刷新整页。",
   "minimum_chrome_version": "112",
   "permissions": [
     "storage"

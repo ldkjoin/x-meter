@@ -1,7 +1,7 @@
 // Artwork and thresholds shared by the popup and the timeline.
 const XMeterArt=(()=>{
 'use strict';
-const speed=[1,50,100,150,200,300,500,800,1000,2000,5000,10000];
+const speed=[0,50,100,150,200,300,500,800,1000,2000,5000,10000];
 const reach=[0,100,200,300,500,800,1000,2000,5000,10000,50000,100000];
 const names=['冰封','冰晶','融雪','轻风','提速','出色','强劲','炽热','起飞','疾驰','爆发','超新星'];
 const totals=['初始','起步','积累','平稳','不错','升温','亮眼','突出','高热','破万','爆款','现象级'];
@@ -148,17 +148,11 @@ function bars(i,width=21){
  if(i>9)art+=star(14,3,.7,base);
  return art+'</svg>';
 }
-const statusIcons={
-  flat:'M5 9H19M5 15H19',
-  stale:'M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M12 7V12L16 14',
-  warm:'M4 18L10 12L13 15L20 6M13 6H20V13',
-  empty:'M3 12H7L10 5L14 19L17 12H21'
-};
 // Only local vector constants are parsed. Post data is written separately as text.
 const parser=new DOMParser();
-function vector(i,isTotal,kind){
+function vector(i,isTotal){
   const markup=i>=0?(isTotal?bars(i):symbol(i)):
-    '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+(statusIcons[kind]||statusIcons.empty)+'" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>';
+    '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12H7L10 5L14 19L17 12H21" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>';
   const svg=parser.parseFromString(markup.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '),'image/svg+xml').documentElement;
   if(svg.localName!=='svg')throw Error('Invalid badge geometry');
   return document.importNode(svg,true);
@@ -169,46 +163,55 @@ function span(cls){
   return el;
 }
 const text=(el,value)=>{if(el.textContent!==value)el.textContent=value};
-const speedBand=v=>v>0?tier(speed,Math.max(1,Math.round(v))):-1;
+const speedBand=v=>Number.isFinite(v)&&v>=0?tier(speed,Math.round(v)):-1;
 const reachBand=v=>Number.isSafeInteger(v)&&v>=0?tier(reach,v):-1;
 const speedRange=i=>band(speed,i);
 const reachRange=i=>band(reach,i);
 const compact=n=>n<1000000?fmt(n):n<1e8?Math.floor(n/1000)/10+'万':Math.floor(n/1e7)/10+'亿';
-function mount(el,i,total,kind){
-  const key=(total?'v':'s')+(i<0?kind:i);
-  if(el.dataset.xmKey===key&&el.firstElementChild?.querySelector('svg')&&el.children.length===3)return;
+function mount(el,i,total){
+  const key=(total?'v':'s')+i;
+  const parts=el.children;
+  const ready=(parts.length===3||(!total&&parts.length===4&&parts[3].matches('.xm-when')))&&
+    parts[0].matches('.xm-pic')&&parts[1].matches('.xm-value')&&parts[2].matches('.xm-word');
+  // Updating a timestamp or trend must not restart the SVG's animation.
+  if(ready&&el.dataset.xmKey===key&&parts[0].querySelector('svg'))return;
   const pic=span('xm-pic');
-  pic.append(vector(i,total,kind));
-  el.replaceChildren(pic,span('xm-value'),span('xm-word'));
+  pic.append(vector(i,total));
+  if(ready)parts[0].replaceWith(pic);
+  else el.replaceChildren(pic,span('xm-value'),span('xm-word'));
   el.dataset.xmKey=key;
   el.dataset.xmBand=String(i);
 }
-function setPhase(el,phase='fresh'){
-  if(el.dataset.xmPhase!==phase)el.dataset.xmPhase=phase;
-}
 function showSpeed(el,info,live,dark){
-  const {rate,label,kind,phase,ago}=info;
+  const {rate,label,kind,ago,arrow}=info;
   const i=speedBand(rate);
-  mount(el,i,false,kind);
-  setPhase(el,phase);
+  mount(el,i,false);
   el.dataset.kind=kind;
   el.classList.toggle('xm-dark',dark);
-  el.classList.toggle('xm-paused',!live||i<0);
+  el.classList.toggle('xm-paused',!live||i<0||rate===0);
   el.classList.toggle('xm-good',i>=5&&i<8);
   el.classList.toggle('xm-hot',i>=8);
   const value=el.children[1];
-  const numeric=i>=0&&rate>=1;
-  const shown=numeric?(kind==='avg'?'均 ':kind==='interval'?'区间 ':'')+compact(Math.round(rate))+'/h':info.value??label;
-  if(value.textContent!==shown){
+  const shown=info.value??(i>=0?(kind==='avg'?'均 ':kind==='estimate'?'估 ':'')+compact(Math.round(rate))+'/h':label);
+  if(value.textContent!==shown+(arrow?' '+arrow:'')){
     if(shown.endsWith('/h')){
       const unit=span('xm-unit');
       unit.textContent='/h';
       value.replaceChildren(shown.slice(0,-2),unit);
     }else text(value,shown);
+    if(arrow){
+      const trend=span('xm-trend');
+      trend.textContent=' '+arrow;
+      trend.setAttribute('aria-hidden','true');
+      value.append(trend);
+    }
   }
-  const word=el.lastElementChild;
-  word.classList.toggle('xm-when',!!ago);
-  text(word,ago?' · '+ago:i>=0&&kind==='live'?names[i]:'');
+  text(el.children[2],i>=0&&(kind==='live'||kind==='zero')?names[i]:'');
+  let when=el.children[3];
+  if(ago){
+    if(!when){when=span('xm-when');el.append(when)}
+    text(when,ago+'更新');
+  }else when?.remove();
 }
 function showTotal(el,n,dark,native=false,live=true,info={}){
   const i=reachBand(n);
@@ -231,8 +234,7 @@ function showTotal(el,n,dark,native=false,live=true,info={}){
     }
     link.dataset.xmReach=String(i);
   }
-  mount(el,i,true,'reach');
-  setPhase(el,info.phase);
+  mount(el,i,true);
   el.classList.toggle('xm-paused',!live);
   el.classList.toggle('xm-dark',dark);
   el.classList.toggle('xm-strong',i>=6);
@@ -250,7 +252,7 @@ function legend(root,isTotal=false){
   const arr=isTotal?reach:speed;
   root.replaceChildren(...arr.map((v,i)=>{
     const row=document.createElement('div'),icon=span('xm-line xm-example'),caption=span('xm-caption'),range=span('xm-range');
-    mount(icon,i,isTotal,'live');
+    mount(icon,i,isTotal);
     if(!isTotal&&i>=8)icon.classList.add('xm-rocket');
     caption.textContent=(isTotal?totals:names)[i];
     range.textContent=band(arr,i);

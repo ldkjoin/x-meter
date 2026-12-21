@@ -5,7 +5,9 @@ XMeterArt.connectMotion(el('motion'));
 const demo=el('demo').querySelector('.xm-speed');
 const systemDark=window.matchMedia?.('(prefers-color-scheme: dark)');
 function drawDemo(){
-  const sample={n:1376,t:0,src:'web',start:{n:1300,t:-185617}};
+  const sample=XMeter.summary([
+    {n:2000,t:-3600000},{n:3174,t:-600000},{n:3274,t:-300000},{n:3474,t:0,src:'web'}
+  ]);
   const draw=(node,minutes)=>XMeterArt.showSpeed(node,XMeter.display('',sample,minutes*60000),!document.hidden,!!systemDark?.matches);
   draw(demo,0);
   el('ages').querySelectorAll('.xm-speed').forEach((node,i)=>draw(node,[2,4,8,18][i]));

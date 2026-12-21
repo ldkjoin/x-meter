@@ -5,11 +5,26 @@
   const valid = x => ['number','string'].includes(typeof x) && /^\d{1,15}$/.test(String(x));
   const idOK = id => typeof id === 'string' && /^\d{8,22}$/.test(id);
   const cache = new Map();
+  const nonPost=type=>/User|Media|Video|Photo|Account|Community|Card|Space|Analytics|Advertiser/i.test(type||'');
+  function collect(found,id,n) {
+    // A single response can contain multiple versions of one post. A large
+    // disagreement is not evidence that the larger number is the right one.
+    if(!found.has(id)){found.set(id,n);return;}
+    const old=found.get(id);
+    if(old===null||old===n)return;
+    if(Math.abs(old-n)>Math.max(10,Math.min(old,n)*0.1))found.set(id,null);
+  }
   function read(obj) {
     if (!obj || typeof obj !== 'object') return;
     const old = obj.legacy;
+    if(nonPost(obj.__typename)||obj.media_key||obj.video_info||obj.profile_image_url_https)return;
     const id = obj.rest_id ?? obj.id_str ?? old?.id_str ?? obj.tweetId ?? obj.tweet_id ?? obj.postId ?? obj.id;
-    if (!idOK(id) || /User|Media|Video/.test(obj.__typename || '')) return;
+    if (!idOK(id))return;
+    // Only combine fields from the same post. A surrounding media object may
+    // point at a tweet while also having a different ID and a play count.
+    if([obj.id_str,old?.id_str,obj.tweetId,obj.tweet_id,obj.postId,obj.id].some(v=>idOK(v)&&v!==id))return;
+    if(obj.id===id&&!obj.rest_id&&!obj.id_str&&!old?.id_str&&!obj.tweetId&&!obj.tweet_id&&!obj.postId&&
+       !/^(Tweet|Post)$/.test(obj.__typename||'')&&!obj.public_metrics&&!obj.publicMetrics)return;
     const n = [obj.views?.count, obj.viewCountInfo?.viewCount, obj.view_count_info?.view_count, obj.viewCountInfo?.view_count, obj.viewCounts?.count, old?.views?.count, obj.view_count_info?.count, obj.viewCountInfo?.count,
       obj.view_counts?.count, obj.ext_views?.count, old?.ext_views?.count, old?.view_count,
       obj.public_metrics?.impression_count, obj.publicMetrics?.impressionCount,
@@ -33,10 +48,10 @@
       if (!it || typeof it!=='object' || seen.has(it)) continue;
       seen.add(it);
       const row=read(it);
-      if(row && (!found.has(row[0]) || found.get(row[0])<row[1]))found.set(...row);
+      if(row)collect(found,...row);
       for(const v of Object.values(it)) if(v && typeof v==='object') todo.push(v);
     }
-    emit([...found], 'web');
+    emit([...found].filter(([,n])=>n!==null), 'web');
   }
   function allowed(url) {
     try {
@@ -120,17 +135,22 @@
         frames.pop();
         const parent=frames.at(-1);
         if(parent){
-          if(top.key==='legacy'){parent.id??=top.id;parent.n??=top.n;}
-          if(['views','ext_views','viewCountInfo','view_count_info','public_metrics','publicMetrics'].includes(top.key))parent.n??=top.n;
+          if(top.key==='legacy'&&!top.skip){
+            if(parent.id&&top.id&&parent.id!==top.id)parent.skip=true;
+            parent.id??=top.id;parent.n??=top.n;
+          }
+          if(['views','ext_views','viewCountInfo','view_count_info','public_metrics','publicMetrics'].includes(top.key)&&!top.skip&&!top.id)parent.n??=top.n;
         }
-        if(top.id&&top.n!==undefined&&!top.skip)embedded.set(top.id,top.n);
+        if(top.id&&top.n!==undefined&&!top.skip&&top.post)collect(embedded,top.id,top.n);
         continue;
       }
       const val=m[1]||m[2];
       if(!val)continue;
-      if(key==='__typename'){top.skip=/User|Media|Video/.test(val);continue;}
+      if(key==='__typename'){if(nonPost(val))top.skip=true;if(/^(Tweet|Post)$/.test(val))top.post=true;continue;}
       if(['rest_id','id_str','tweet_id','tweetId','postId','id'].includes(key)&&idOK(val)){
-        if(key==='id')top.id??=val;else top.id=val;
+        if(top.id&&top.id!==val)top.skip=true;
+        if(key!=='id')top.post=true;
+        top.id=val;
       }else if((key==='count'&&['views','ext_views','viewCountInfo','view_count_info'].includes(top.key)
          ||['views','viewCount','view_count','viewsCount','impression_count','impressionCount'].includes(key))&&valid(val))top.n=Number(val);
     }
@@ -175,18 +195,20 @@
         break;
       }
     }
+    const found=new Map();
     while(stack.length && seen.size<350) {
       const o=stack.pop();
       if(!o || typeof o!=='object'||seen.has(o)) continue;
       seen.add(o);
       if(Array.isArray(o)){stack.push(...o.slice(0,30));continue;}
       const row=read(o);
-      if(row?.[0]===id&&(!cache.has(id)||row[1]>cache.get(id).n))return row;
+      if(row?.[0]===id)collect(found,...row);
       for(const k of ['tweet','post','tweetResult','tweet_results','tweetData','tweetWithVisibilityResults',
         'result','item','content','entry','itemContent','data','legacy','props','status','originalTweet','retweeted_status_result','tweetResults','tweet_result','node','timelineItem','tweetInfo','postData','tweetDetail','tweetProps','statusData','tweetContent','tweetView','tweetViewModel','children']){
         if(o[k] && typeof o[k]==='object') stack.push(o[k]);
       }
     }
+    if(found.get(id)!=null)return [id,found.get(id)];
   }
   function scan() {
     if(!publicPath()||document.hidden) return;
@@ -196,13 +218,13 @@
     const rows=[];
     for(const a of document.querySelectorAll('article')){
       const links=[...a.querySelectorAll('a[href*="/status/"]')].filter(l=>
-        l.closest('article')===a && !a.contains(l.closest('div[role=link]')) && l.origin===location.origin);
-      const link=links.find(l=>l.querySelector('time'))||links.find(l=>l.pathname.endsWith('/analytics'))||links[0];
+        l.closest('article')===a && !a.contains(l.closest('div[role=link],[data-testid="quoteTweet"],[data-testid="tweetText"]')) && l.origin===location.origin);
+      const link=links.find(l=>l.querySelector('time'))||links.find(l=>/\/analytics\/?$/.test(l.pathname));
       const id=link?.pathname.match(/\/status\/(\d+)/)?.[1];
       if(!idOK(id)) continue;
       let row;
       try{row=inspect(a,id)}catch{}
-      if(!row&&embedded.has(id))row=[id,embedded.get(id)];
+      if(!row&&embedded.get(id)!=null)row=[id,embedded.get(id)];
       if(row && (!cache.has(id) || row[1]>cache.get(id).n)) rows.push(row);
     }
     emit(rows,'card');

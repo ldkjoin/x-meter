@@ -36,20 +36,21 @@ article .xm-speed.xm-good{background:linear-gradient(112deg,var(--xm-gold),color
 article .xm-speed.xm-hot{color:#fff;background:linear-gradient(113deg,var(--xm-base),var(--xm-deep) 94%);
   box-shadow:0 3px 8px color-mix(in srgb,var(--xm-base) 18%,transparent),inset 0 1px 1px #ffffff3d}
 article .xm-speed.xm-hot svg{width:27px;height:27px}
-article .xm-speed:is([data-kind="avg"],[data-kind="interval"]){
+article .xm-speed:is([data-kind="avg"],[data-kind="estimate"]){
   background:transparent;color:var(--xm-day,var(--xm-neutral));box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 30%,transparent)}
-article .xm-speed.xm-dark:is([data-kind="avg"],[data-kind="interval"]){color:var(--xm-night,var(--xm-neutral))}
+article .xm-speed.xm-dark:is([data-kind="avg"],[data-kind="estimate"]){color:var(--xm-night,var(--xm-neutral))}
 article .xm-speed[data-xm-band="-1"]{height:23px;gap:3px}
 article .xm-speed[data-xm-band="-1"] svg{height:17px;width:17px}
 article .xm-speed[data-xm-band="-1"] .xm-value{font-size:12px;font-weight:550;letter-spacing:0}
-article .xm-speed:is([data-kind="empty"],[data-kind="stale"]){border:1px dashed #8397a87a}
-article .xm-speed[data-kind="warm"]{color:#067956;background:#0aaf7820}
-article .xm-speed.xm-dark[data-kind="warm"]{color:#63e2ab}
+article .xm-speed[data-kind="empty"]{border:1px dashed #8397a87a}
+article .xm-speed .xm-trend{display:inline-block;margin-left:4px;font:800 15px/1 -apple-system,BlinkMacSystemFont,Arial,sans-serif;letter-spacing:0;vertical-align:.5px}
+article .xm-speed.xm-small .xm-trend{font-size:13px;margin-left:3px}
+article .xm-speed[data-kind="zero"] .xm-pic *{animation:none!important}
 article .xm-speed.xm-small{height:24px;padding:0 6px 0 3px;gap:3px;margin-inline:1px}
 article .xm-speed.xm-small svg{height:21px;width:21px}
 article .xm-speed.xm-small .xm-value{font-size:12px}
-article .xm-speed:is([data-kind="flat"],[data-kind="stale"]) .xm-value{font-variant-numeric:tabular-nums;letter-spacing:0}
-article .xm-speed.xm-small:is([data-kind="flat"],[data-kind="stale"]) svg{width:16px;height:16px}
+article .xm-speed[data-kind="zero"] .xm-value{font-variant-numeric:tabular-nums;letter-spacing:0}
+article .xm-speed.xm-small[data-kind="zero"] svg{width:16px;height:16px}
 article .xm-line.xm-small .xm-word{display:none}
 article .xm-total{min-height:23px;padding:1px 3px;border-radius:7px;font-weight:650}
 article .xm-total svg{width:21px;height:21px}
@@ -203,24 +204,15 @@ article .xm-speed.xm-good svg{height:26px;width:26px}
   :root:not([data-xm-motion="on"]) .xm-line *{animation:none!important}
 }
 
-/* The timestamp shares a row with the rate on roomy cards, a second line
-   on compact ones. It remains visible even when a rank name would be hidden. */
-article .xm-speed .xm-word.xm-when{
-  display:inline-block;color:inherit;font:550 11px/1 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
-  letter-spacing:0;font-variant-numeric:tabular-nums;opacity:.93
+/* Time is independent of the rank. Keep it legible when space is limited. */
+article .xm-speed .xm-when{
+  border-inline-start:1px solid color-mix(in srgb,currentColor 34%,transparent);padding-inline-start:6px;
+  font:550 11px/1 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+  font-variant-numeric:tabular-nums;opacity:.94
 }
 article .xm-speed.xm-small:has(.xm-when){
   display:inline-grid!important;grid-template-columns:auto auto;grid-template-rows:14px 12px;
   height:31px;padding:1px 6px 1px 3px;column-gap:3px;row-gap:0;align-content:center;justify-items:start
 }
 article .xm-speed.xm-small:has(.xm-when) .xm-pic{grid-row:1/3}
-article .xm-speed.xm-small .xm-word.xm-when{display:inline-block;font-size:10px}
-article .xm-speed[data-kind="stale"]{border:1px solid #829ab44d;background:color-mix(in srgb,#829ab4 11%,var(--xm-paper))}
-article .xm-speed[data-xm-phase="waiting"]{border-style:dashed;background:transparent}
-article .xm-speed[data-xm-phase="still"]{filter:saturate(.73);box-shadow:none}
-.xm-line[data-xm-phase="soft"] .xm-pic *{animation-duration:5.6s!important}
-.xm-line[data-xm-phase="soft"] .xm-pic :is(.xm-frost,.xm-ice-ship){animation-duration:9s!important}
-.xm-line[data-xm-phase="soft"] .xm-pic .xm-flight{animation-duration:calc(var(--xm-cycle)*2.4)!important}
-.xm-line[data-xm-phase="soft"] .xm-pic :is(.xm-jet,.xm-core,.xm-side,.xm-tongue,.xm-wake){animation-duration:1.05s!important}
-.xm-line[data-xm-phase="soft"] .xm-pic :is(.xm-spark,.xm-trails,.xm-trail-alt,.xm-cinders,.xm-ember,.xm-halo){animation:none!important}
-.xm-line:is([data-xm-phase="still"],[data-xm-phase="past"],[data-xm-phase="waiting"]) .xm-pic *{animation:none!important}
+article .xm-speed.xm-small .xm-when{padding:0;border:0;font-size:10px}
